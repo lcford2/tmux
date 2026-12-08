@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Big clock + date + calendar, centred in the pane. Any key exits.
+shopt -s extglob; export LC_ALL=C.UTF-8   # window inherits tmux server env; needed so ${#l} counts █ as 1 col
+clear; tput civis; trap 'tput cnvis' EXIT
+# centre a block of text as a unit: one offset from its widest line, so glyph rows stay aligned
+center() {
+  local w=0 l v; mapfile -t ls
+  for l in "${ls[@]}"; do v=${l//$'\e'\[*([0-9;])m/}; v=${v%"${v##*[! ]}"}; (( ${#v} > w )) && w=${#v}; done  # measure without ANSI codes
+  local pad=$(( ($(tput cols) - w) / 2 ))
+  for l in "${ls[@]}"; do printf "%*s%s\n" "$pad" "" "${l%"${l##*[! ]}"}"; done
+}
+while true; do
+  clock=$(figlet -w 200 -f banner "$(date '+%-I:%M')" | sed 's/#/█/g; s/./&&/g' | center)
+  info=$( { date '+%p  ·  %A, %B %-d %Y'; echo; cal | sed -E 's/(..) /\1   /g; G' | sed "s/\b$(date +%-d)\b/$(tput rev)&$(tput sgr0)/"; } | center)
+  body="$clock"$'\n'"$info"
+  tput cup 0 0
+  printf '\n%.0s' $(seq 1 $(( ($(tput lines) - $(wc -l <<<"$body")) / 2 )))
+  printf '%s\n' "$body"
+  read -rst1 -n1 && break
+done
